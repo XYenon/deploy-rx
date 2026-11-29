@@ -6,7 +6,7 @@
 
 use std::{
     env,
-    io::{self, IsTerminal, Read},
+    io::{self, Read},
     process::{Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     thread,
@@ -17,7 +17,7 @@ use rom::{
     cache::BuildReportCache,
     display::format_log,
     state::current_time,
-    terminal::{Admission, LiveTerminal},
+    terminal::{self, LiveTerminal},
     EngineConfig, FilesystemResolver, Output, RenderConfig, StreamEngine,
 };
 use tokio::process::Command as TokioCommand;
@@ -150,14 +150,14 @@ impl Monitor {
             stream.engine_mut().load_history(history);
         }
 
-        let dumb = env::var("TERM").as_deref() == Ok("dumb");
+        let interactive = terminal::is_live() && env::var("TERM").as_deref() != Ok("dumb");
         let render = RenderConfig {
-            ansi: io::stderr().is_terminal() && !dumb && env::var_os("NO_COLOR").is_none(),
+            ansi: interactive && env::var_os("NO_COLOR").is_none(),
             ..RenderConfig::default()
         };
 
         let mut terminal = LiveTerminal::new(io::stderr());
-        if dumb || rom::terminal::admission() != Admission::Live {
+        if !interactive {
             if let Err(error) = terminal.retire() {
                 debug!("Failed to retire rom terminal: {error}");
             }
